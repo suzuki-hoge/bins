@@ -1,4 +1,6 @@
-build_dir=$(cd "$(dirname "${0}")" && git rev-parse --show-toplevel)/target/release
+bins_root=$(cd "$(dirname "${0}")" && git rev-parse --show-toplevel)
+build_dir=$bins_root/target/release
 
 alias bf='$build_dir/filter'
-alias bd='eval `$build_dir/development-starter`'
+alias bb='source $bins_root/wrapper-bin/project-task'
+alias bd='source $bins_root/wrapper-bin/project-directory'

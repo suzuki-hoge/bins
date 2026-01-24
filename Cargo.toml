@@ -76,14 +76,6 @@ name = "filter"
 path = "src/bin/tui/misc/filter/main.rs"
 
 [[bin]]
-name = "build-tool-launcher"
-path = "src/bin/tui/project/build_tool_launcher/main.rs"
-
-[[bin]]
-name = "development-starter"
-path = "src/bin/tui/project/development_starter/main.rs"
-
-[[bin]]
 name = "project-directory"
 path = "src/bin/tui/project/directory/main.rs"
 

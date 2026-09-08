@@ -30,7 +30,9 @@ pub async fn print_command_out(s: impl Into<String>) -> anyhow::Result<()> {
     let mut reader = FramedRead::new(stdout, LinesCodec::new());
 
     while let Some(line) = reader.next().await {
-        let _ = print(line.unwrap());
+        if let Ok(l) = line {
+            let _ = print(l);
+        }
     }
 
     Ok(())
@@ -42,8 +44,8 @@ pub fn get_command_out_lines(s: impl Into<String>) -> anyhow::Result<Vec<String>
 
     let output = Command::new(name).args(args).output().context(format!("failed std process create. [ {} ]", &s))?;
 
-    let out = String::from_utf8(output.stdout).expect("Not UTF-8");
-    let err = String::from_utf8(output.stderr).expect("Not UTF-8");
+    let out = String::from_utf8_lossy(&output.stdout).into_owned();
+    let err = String::from_utf8_lossy(&output.stderr).into_owned();
 
     if output.status.success() {
         let lines = if err.is_empty() { out } else { err }; // care stderr exists on success ( e.g. git checkout )

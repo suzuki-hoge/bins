@@ -1,13 +1,14 @@
 use bins::fuzzy::FuzzyBuilder;
+use bins::git::worktree::get_main_worktree_root;
 use bins::io::command::run_command;
+use bins::io::stdin::stdout;
 
 use crate::item::fetch_pull_requests;
 
 mod item;
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    let items = fetch_pull_requests().await;
+fn main() -> anyhow::Result<()> {
+    let items = fetch_pull_requests();
 
     let (items, guide) = FuzzyBuilder::tab(items, vec!["All", "Own", "Not-Reviewed", "Reviewed"])
         .guide(vec!["switch", "github"], vec![0])
@@ -16,7 +17,7 @@ async fn main() -> anyhow::Result<()> {
 
     for item in items {
         if guide.contains(&'S') {
-            checkout(item.get_number())?;
+            prepare_worktree(item.get_number())?;
         }
         if guide.contains(&'G') {
             open(item.get_url())?;
@@ -26,15 +27,20 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn checkout(number: u64) -> anyhow::Result<()> {
+// the worktree path is fixed so that the IDE reuses one project, which keeps .idea, its index and .gradle alive over reviews
+fn prepare_worktree(number: u64) -> anyhow::Result<()> {
+    let branch = format!("review-{number}");
+    let dir = format!("{}-wt-review", get_main_worktree_root()?);
+
     run_command("git fetch --prune")?;
-    run_command("git reset .")?;
-    run_command("git checkout .")?;
-    run_command("git checkout -b reviewing-tmp")?;
-    let _ = run_command("git branch -D reviewing");
-    run_command(format!("git fetch origin pull/{number}/head:reviewing"))?;
-    run_command("git checkout reviewing")?;
-    run_command("git branch -D reviewing-tmp")
+    run_command(format!("git fetch origin pull/{number}/head:refs/review/head --force"))?;
+
+    let _ = run_command("git worktree prune");
+    let _ = run_command(format!("git worktree add --detach '{dir}' refs/review/head"));
+
+    run_command(format!("git -C '{dir}' checkout -f -B {branch} refs/review/head"))?;
+
+    stdout(&dir)
 }
 
 fn open(url: String) -> anyhow::Result<()> {

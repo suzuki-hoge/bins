@@ -1,166 +1,75 @@
 extern crate bins;
 
 use std::cmp::max;
-use std::collections::HashMap;
 
 use anyhow::anyhow;
 use itertools::Itertools;
-use reqwest::header::USER_AGENT;
-use reqwest::Client;
 use serde::Deserialize;
 
-use bins::git::config::{get_current_git_config, GitConfig};
-use bins::git::token::get_git_token;
+use bins::git::config::get_current_git_config;
+use bins::io::command::get_command_out_lines;
 
 use crate::item::pull_request_item::PullRequestItem;
 
-pub async fn fetch_pull_requests() -> anyhow::Result<Vec<PullRequestItem>> {
+pub fn fetch_pull_requests() -> anyhow::Result<Vec<PullRequestItem>> {
     let git_config = match get_current_git_config() {
         Some(git_config) => Ok(git_config),
         None => Err(anyhow!("not git directory")),
     }?;
-    let token = get_git_token();
 
-    let client = Client::new();
-    let url = "https://api.github.com/graphql";
-    let data = vec![("query", get_query(&git_config))].into_iter().collect::<HashMap<_, _>>();
-
-    let response = client.post(url).bearer_auth(token).header(USER_AGENT, "curl").json(&data).send().await?;
-    let body = response.text().await?;
-    let data: Data = serde_json::from_str(&body)?;
+    let command = "gh pr list --state open --limit 50 --json number,author,headRefName,title,reviewRequests,reviews";
+    let json = get_command_out_lines(command)?.join("\n");
+    let pull_requests: Vec<PullRequest> = serde_json::from_str(&json)?;
 
     let mut max_number = 0;
     let mut max_author_length = 0;
     let mut max_branch_length = 0;
 
-    for pull_request_node in data.data.repository.pull_requests.nodes.iter() {
-        max_number = max(max_number, pull_request_node.number);
-        max_author_length = max(max_author_length, pull_request_node.author.login.len());
-        max_branch_length = max(max_branch_length, pull_request_node.head_ref_name.len());
+    for pull_request in pull_requests.iter() {
+        max_number = max(max_number, pull_request.number);
+        max_author_length = max(max_author_length, pull_request.author.login.len());
+        max_branch_length = max(max_branch_length, pull_request.head_ref_name.len());
     }
 
-    Ok(data
-        .data
-        .repository
-        .pull_requests
-        .nodes
+    Ok(pull_requests
         .iter()
-        .map(|pull_request_node| {
+        .map(|pull_request| {
             PullRequestItem::new(
                 &git_config,
-                (pull_request_node.number, max_number),
-                (pull_request_node.author.login.to_string(), max_author_length),
-                (pull_request_node.head_ref_name.to_string(), max_branch_length),
-                pull_request_node.title.to_string(),
-                pull_request_node
+                (pull_request.number, max_number),
+                (pull_request.author.login.to_string(), max_author_length),
+                (pull_request.head_ref_name.to_string(), max_branch_length),
+                pull_request.title.to_string(),
+                pull_request
                     .review_requests
-                    .nodes
                     .iter()
-                    .map(|review_request_node| review_request_node.requested_reviewer.user.to_string())
+                    .filter_map(|review_request| review_request.login.clone())
                     .unique()
                     .collect(),
-                pull_request_node
-                    .reviews
-                    .nodes
-                    .iter()
-                    .map(|review_node| review_node.author.login.to_string())
-                    .unique()
-                    .collect(),
+                pull_request.reviews.iter().map(|review| review.author.login.to_string()).unique().collect(),
             )
         })
         .collect())
 }
 
-fn get_query(git_config: &GitConfig) -> String {
-    "query {
-      repository(owner: \"{owner}\", name: \"{repo}\") {
-        pullRequests(last: 50, states: OPEN) {
-          nodes {
-            number
-            author {
-              login
-            }
-            headRefName
-            title
-            reviewRequests(first: 10) {
-              nodes {
-                requestedReviewer {
-                  ... on User {
-                    user: login
-                  }
-                }
-              }
-            }
-            reviews(first: 50) {
-              nodes {
-                author {
-                  login
-                }
-              }
-            }
-          }
-        }
-      }
-    }"
-    .replace("{owner}", &git_config.owner)
-    .replace("{repo}", &git_config.repo)
-}
-
-#[derive(Deserialize, Debug)]
-struct Data {
-    data: Repository,
-}
-
-#[derive(Deserialize, Debug)]
-struct Repository {
-    repository: PullRequests,
-}
-
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
-struct PullRequests {
-    pull_requests: PullRequestNodes,
-}
-
-#[derive(Deserialize, Debug)]
-struct PullRequestNodes {
-    nodes: Vec<PullRequestNode>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(rename_all = "camelCase")]
-struct PullRequestNode {
-    title: String,
+struct PullRequest {
     number: u64,
+    title: String,
     head_ref_name: String,
     author: Author,
-    review_requests: ReviewRequestNodes,
-    reviews: ReviewNodes,
+    review_requests: Vec<ReviewRequest>,
+    reviews: Vec<Review>,
 }
 
 #[derive(Deserialize, Debug)]
-struct ReviewRequestNodes {
-    nodes: Vec<ReviewRequestNode>,
+struct ReviewRequest {
+    login: Option<String>, // a team has no login
 }
 
 #[derive(Deserialize, Debug)]
-#[serde(rename_all = "camelCase")]
-struct ReviewRequestNode {
-    requested_reviewer: RequestedReviewer,
-}
-
-#[derive(Deserialize, Debug)]
-struct RequestedReviewer {
-    user: String,
-}
-
-#[derive(Deserialize, Debug)]
-struct ReviewNodes {
-    nodes: Vec<ReviewNode>,
-}
-
-#[derive(Deserialize, Debug)]
-struct ReviewNode {
+struct Review {
     author: Author,
 }
 

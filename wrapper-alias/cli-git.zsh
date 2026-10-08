@@ -4,6 +4,7 @@ alias gad='git add .'
 alias gadf='gstf git add'
 
 alias gbh='git branch'
+alias gbhs='printf "%s" "$(git branch --show-current)"'
 alias gbdf='git branch | bf | xargs git branch -D'
 
 alias gcl='git reset . && git checkout . && git clean -d -f'

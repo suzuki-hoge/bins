@@ -46,11 +46,13 @@ fn find(path: &Path, root_len: usize, target: &Target, recursive: bool, ignore: 
     for e in read_dir(path)? {
         let e = e?;
 
-        if e.file_type()?.is_file() {
+        let file_type = e.file_type()?;
+
+        if file_type.is_file() {
             if target == &File {
                 println!("{}", &e.path().display().to_string()[root_len + 1..]);
             }
-        } else {
+        } else if file_type.is_dir() {
             if target == &Directory {
                 println!("{}", &e.path().display().to_string()[root_len + 1..]);
             }

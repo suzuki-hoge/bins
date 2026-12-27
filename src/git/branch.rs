@@ -15,7 +15,8 @@ pub fn get_git_branch() -> anyhow::Result<GitBranch> {
 }
 
 fn get_current() -> anyhow::Result<String> {
-    get_command_out_line("git rev-parse --abbrev-ref head")
+    // HEAD must be uppercase: on case-insensitive file systems lowercase head resolves to the HEAD of the main worktree
+    get_command_out_line("git rev-parse --abbrev-ref HEAD")
 }
 
 fn get_base(current: &str) -> anyhow::Result<Option<String>> {

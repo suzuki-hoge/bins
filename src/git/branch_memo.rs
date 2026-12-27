@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::env::current_dir;
 use std::path::{Path, PathBuf};
 
+use crate::git::worktree::get_main_worktree_root;
 use crate::io::file::{get_bins_dir, read_deserializable, write_serializable};
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +14,18 @@ pub struct BranchMemo {
     pub current: String,
 }
 
+// memos are keyed by the main worktree root so that all worktrees of a repository share them
 pub fn get_branch_memos() -> anyhow::Result<Vec<BranchMemo>> {
-    _get_branch_memos(get_bins_dir(), current_dir()?.to_string_lossy())
+    let repo_dir = get_main_worktree_root()?;
+    let work_dir = current_dir()?.to_string_lossy().to_string();
+
+    let mut memos = _get_branch_memos(get_bins_dir(), &repo_dir)?;
+    // memos used to be keyed by the working directory, so those recorded in a subdirectory are still read
+    if work_dir != repo_dir {
+        memos.extend(_get_branch_memos(get_bins_dir(), work_dir)?);
+    }
+
+    Ok(memos)
 }
 
 fn _get_branch_memos<P: AsRef<Path>, S: Into<String>>(bins_dir: P, work_dir: S) -> anyhow::Result<Vec<BranchMemo>> {
@@ -27,7 +38,7 @@ fn _get_branch_memos<P: AsRef<Path>, S: Into<String>>(bins_dir: P, work_dir: S) 
 }
 
 pub fn add_branch_memo(base: String, current: String) -> anyhow::Result<()> {
-    _add_branch_memo(get_bins_dir(), current_dir()?.to_string_lossy(), base, current)
+    _add_branch_memo(get_bins_dir(), get_main_worktree_root()?, base, current)
 }
 
 fn _add_branch_memo<P: AsRef<Path>, S: Into<String>>(

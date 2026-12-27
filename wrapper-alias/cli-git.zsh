@@ -48,6 +48,7 @@ alias gstf='git status --short | bf | cut -c4- | xargs'
 # create a worktree at {main worktree}-wt-{branch} and cd into it
 #   $1: branch to check out, created if it does not exist ( '/' is replaced with '-' in the directory name )
 #   $2: branch to derive from, defaults to the HEAD of the main worktree ( ignored if $1 already exists )
+#       it is recorded as the base branch of $1 for gpr, grb and gwb
 function gwta {
   local main_root=$(git worktree list | head -1 | cut -d' ' -f1)
   local base=${2:-$(git -C "$main_root" rev-parse --abbrev-ref HEAD)}
@@ -57,6 +58,7 @@ function gwta {
     git worktree add "$dir" "$1" || return 1
   else
     git worktree add -b "$1" "$dir" "$base" || return 1
+    $build_dir/git-branch-memo "$base" "$1"
   fi
 
   cd "$dir"

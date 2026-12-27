@@ -6,7 +6,11 @@ use structopt::StructOpt;
 
 #[derive(StructOpt)]
 struct Opt {
-    #[structopt(short = "f", long = "--force", help = "force update")]
+    #[structopt(
+        short = "f",
+        long = "--force",
+        help = "force update unless the remote has commits not integrated locally"
+    )]
     force: bool,
 }
 
@@ -22,7 +26,21 @@ async fn main() -> anyhow::Result<()> {
 
 fn create_command(force: bool, branch: &str) -> String {
     match force {
-        true => format!("git push -f origin {branch}"),
+        true => format!("git push --force-with-lease --force-if-includes origin {branch}"),
         false => format!("git push origin {branch}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::create_command;
+
+    #[test]
+    fn test_create_command() {
+        assert_eq!(
+            create_command(true, "feature/issue-42"),
+            "git push --force-with-lease --force-if-includes origin feature/issue-42".to_string()
+        );
+        assert_eq!(create_command(false, "feature/issue-42"), "git push origin feature/issue-42".to_string());
     }
 }

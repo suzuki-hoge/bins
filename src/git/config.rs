@@ -1,8 +1,9 @@
-use std::env::current_dir;
 use std::fs::read_to_string;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use itertools::Itertools;
+
+use crate::io::command::get_command_out_line;
 
 #[derive(Eq, PartialEq, Clone, Debug)]
 pub struct GitConfig {
@@ -10,14 +11,19 @@ pub struct GitConfig {
     pub repo: String,
 }
 
+// .git is a file in linked worktrees, so the config is read from the common git dir
 pub fn get_current_git_config() -> Option<GitConfig> {
-    let work_dir = current_dir().unwrap();
+    let git_dir = get_command_out_line("git rev-parse --path-format=absolute --git-common-dir").ok()?;
 
-    get_git_config(work_dir)
+    parse_git_config(Path::new(&git_dir).join("config"))
 }
 
 pub fn get_git_config<P: AsRef<Path>>(p: P) -> Option<GitConfig> {
-    match read_to_string(p.as_ref().join(".git").join("config")).map(|lines| {
+    parse_git_config(p.as_ref().join(".git").join("config"))
+}
+
+fn parse_git_config(config_path: PathBuf) -> Option<GitConfig> {
+    match read_to_string(config_path).map(|lines| {
         lines
             .split('\n')
             .filter(|line| line.contains("url = "))

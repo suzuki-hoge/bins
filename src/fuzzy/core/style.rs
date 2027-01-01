@@ -5,7 +5,7 @@ pub trait CustomPreviewStyle {
         false
     }
 
-    fn to_list_item(&self, s: String) -> ListItem;
+    fn to_list_item(&self, s: String) -> ListItem<'_>;
 }
 
 pub struct DefaultPreviewStyle {}
@@ -14,7 +14,7 @@ impl CustomPreviewStyle for DefaultPreviewStyle {
     fn is_default(&self) -> bool {
         true
     }
-    fn to_list_item(&self, s: String) -> ListItem {
+    fn to_list_item(&self, s: String) -> ListItem<'_> {
         ListItem::new(s)
     }
 }

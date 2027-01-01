@@ -11,15 +11,15 @@ Rust-based personal CLI/TUI utility collection focused on enhancing developer wo
 ```bash
 make build    # Clean build with release optimization
 make test     # Run tests
-make fix      # Format, fix, lint, and test (uses nightly)
+make fix      # Format, fix, lint, and test
 ```
 
 Single test: `cargo test <test_name>`
 
 ## Requirements
 
-- Rust nightly toolchain (pinned to `nightly-2024-12-07` in rust-toolchain.toml)
-- Install with: `rustup install nightly`
+- Rust 1.100.1 (pinned in rust-toolchain.toml)
+- Install with: `rustup install 1.100.1`
 
 ## Architecture
 

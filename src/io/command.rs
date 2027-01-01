@@ -24,7 +24,7 @@ pub async fn print_command_out(s: impl Into<String>) -> anyhow::Result<()> {
         .args(args)
         .stdout(Stdio::piped())
         .spawn()
-        .context(format!("failed tokio process spawn. [ {} ]", &s))?;
+        .context(format!("failed tokio process spawn. [ {} ]", s))?;
 
     let stdout = child.stdout.as_mut().unwrap();
     let mut reader = FramedRead::new(stdout, LinesCodec::new());
@@ -42,7 +42,7 @@ pub fn get_command_out_lines(s: impl Into<String>) -> anyhow::Result<Vec<String>
     let s = s.into();
     let (name, args) = parse_command(&s);
 
-    let output = Command::new(name).args(args).output().context(format!("failed std process create. [ {} ]", &s))?;
+    let output = Command::new(name).args(args).output().context(format!("failed std process create. [ {} ]", s))?;
 
     let out = String::from_utf8_lossy(&output.stdout).into_owned();
     let err = String::from_utf8_lossy(&output.stderr).into_owned();

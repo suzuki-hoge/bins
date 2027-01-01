@@ -5,5 +5,5 @@ My commands.
 ## Requirements
 
 ```
-$ rustup install nightly
+$ rustup install 1.100.1
 ```

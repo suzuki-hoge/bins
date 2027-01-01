@@ -70,7 +70,7 @@ mod tests {
     use std::io::Write;
     use std::path::{Path, PathBuf};
 
-    use crate::git::branch_memo::{BranchMemo, _add_branch_memo, _get_branch_memos};
+    use crate::git::branch_memo::{_add_branch_memo, _get_branch_memos, BranchMemo};
     use trim_margin::MarginTrimmable;
 
     fn setup<P: AsRef<Path>>(bins_dir: P) {
